@@ -1,0 +1,252 @@
+// ===============================
+// 🔥 ULTRA AI SIGNAL ENGINE
+// ===============================
+
+let lossCount = 0;
+
+// streak detector
+function getCurrentStreak() {
+
+    if(roundHistory.length === 0) {
+        return { streak: 0, last: null };
+    }
+
+    let last = roundHistory[roundHistory.length - 1].resultS;
+
+    let streak = 1;
+
+    for(let i = roundHistory.length - 2; i >= 0; i--) {
+
+        if(roundHistory[i].resultS === last) {
+            streak++;
+        } else {
+            break;
+        }
+    }
+
+    return {
+        streak,
+        last
+    };
+}
+
+// trend power
+function calculateTrendPower() {
+
+    let recent = roundHistory.slice(-10);
+
+    let small = 0;
+    let big = 0;
+
+    recent.forEach(r => {
+
+        if(r.resultS) {
+            small++;
+        } else {
+            big++;
+        }
+
+    });
+
+    return {
+        small,
+        big
+    };
+}
+
+// weighted hot side
+function getHotSide() {
+
+    let recent = roundHistory.slice(-15);
+
+    let smallScore = 0;
+    let bigScore = 0;
+
+    recent.forEach((r, index) => {
+
+        let weight = index + 1;
+
+        if(r.resultS) {
+            smallScore += weight;
+        } else {
+            bigScore += weight;
+        }
+
+    });
+
+    return smallScore >= bigScore ? "S" : "B";
+}
+
+// ===============================
+// MAIN AI SIGNAL
+// ===============================
+
+function computeAndDisplaySignal() {
+
+    let smallMissSum = 0;
+    let bigMissSum = 0;
+
+    // missing sum
+    for(let i = 0; i <= 4; i++) {
+        smallMissSum += numbersData[i].missing;
+    }
+
+    for(let i = 5; i <= 9; i++) {
+        bigMissSum += numbersData[i].missing;
+    }
+
+    let diff = smallMissSum - bigMissSum;
+
+    // last result
+    let lastResultIsSmall = null;
+
+    if(roundHistory.length > 0) {
+
+        lastResultIsSmall =
+            roundHistory[roundHistory.length - 1].resultS;
+    }
+
+    // trend
+    let trend = calculateTrendPower();
+
+    // streak
+    let streakData = getCurrentStreak();
+
+    // hot side
+    let hotSide = getHotSide();
+
+    // default
+    let signal = "WAIT";
+
+    // ===================================
+    // 🔥 AI RULES
+    // ===================================
+
+    // 1️⃣ LONG STREAK REVERSAL
+    if(streakData.streak >= 4) {
+
+        signal = streakData.last ? "B" : "S";
+    }
+
+    // 2️⃣ STRONG MISSING PRESSURE
+    else if(Math.abs(diff) >= 10) {
+
+        signal = diff > 0 ? "S" : "B";
+    }
+
+    // 3️⃣ STRONG TREND MODE
+    else if(trend.small >= 7) {
+
+        signal = "S";
+    }
+
+    else if(trend.big >= 7) {
+
+        signal = "B";
+    }
+
+    // 4️⃣ HOT SIDE AI
+    else {
+
+        signal = hotSide;
+    }
+
+    // ===================================
+    // 🛡️ LOSS PROTECTION
+    // ===================================
+
+    if(lossCount >= 3) {
+
+        signal = "WAIT";
+    }
+
+    // ===================================
+    // DISPLAY
+    // ===================================
+
+    const signalDiv =
+        document.getElementById("signalDisplay");
+
+    signalDiv.innerText = signal;
+
+    if(signal === "WAIT") {
+
+        signalDiv.className = "signal-text";
+
+        signalDiv.style.color = "#facc15";
+
+    } else {
+
+        signalDiv.className =
+            `signal-text signal-${signal.toLowerCase()}`;
+    }
+
+    // tooltip
+    signalDiv.title = `
+SMALL Missing = ${smallMissSum}
+BIG Missing = ${bigMissSum}
+
+Diff = ${diff}
+
+Trend Small = ${trend.small}
+Trend Big = ${trend.big}
+
+Streak = ${streakData.streak}
+
+Hot Side = ${hotSide}
+
+Loss Count = ${lossCount}
+`;
+}
+
+// ===============================
+// LOSS TRACKER
+// ===============================
+
+function updateLossCounter(actualNumber) {
+
+    let actual =
+        actualNumber <= 4 ? "S" : "B";
+
+    let predicted =
+        document.getElementById("signalDisplay")
+        .innerText;
+
+    if(predicted === "WAIT") {
+        return;
+    }
+
+    if(predicted === actual) {
+
+        lossCount = 0;
+
+    } else {
+
+        lossCount++;
+    }
+}
+
+// ===============================
+// ADD ROUND UPGRADE
+// ===============================
+
+function addRound() {
+
+    const numSelect =
+        document.getElementById("resultNumber");
+
+    const numberVal =
+        parseInt(numSelect.value);
+
+    updateLossCounter(numberVal);
+
+    const isSmall =
+        numberVal >= 0 && numberVal <= 4;
+
+    roundHistory.push({
+        number: numberVal,
+        resultS: isSmall
+    });
+
+    refreshAll();
+}
